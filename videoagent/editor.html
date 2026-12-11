@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Storyboard editor</title>
+<style>
+  body{margin:0;font:15px system-ui,sans-serif;background:#14151c;color:#eceefa}
+  header{display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:12px 16px;background:#1d1f2b;position:sticky;top:0;z-index:1}
+  main{max-width:1100px;margin:auto;padding:16px}
+  .scene{display:grid;grid-template-columns:1fr 1fr;gap:16px;background:#1d1f2b;border-radius:10px;padding:14px;margin-bottom:14px}
+  @media(max-width:760px){.scene{grid-template-columns:1fr}}
+  input,textarea,select{width:100%;box-sizing:border-box;background:#0f1016;color:inherit;border:1px solid #3a3d52;border-radius:6px;padding:7px;font:inherit;margin-bottom:8px}
+  header select,header input{width:auto;margin:0}
+  button{background:#6c7bff;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;font:inherit}
+  button.alt{background:#33364a}
+  img,video{max-width:100%;max-height:420px;border-radius:6px}
+  #status{color:#a9aed6}
+  video{display:block;margin:0 auto 16px}
+</style>
+<header>
+  <input id="title" aria-label="Video title">
+  <select id="theme"><option>midnight</option><option>paper</option><option>forest</option></select>
+  <select id="aspect"><option>16:9</option><option>9:16</option><option>1:1</option></select>
+  <button class="alt" id="add">Add scene</button>
+  <button class="alt" id="save">Save</button>
+  <button id="render">Save and render</button>
+  <span id="status"></span>
+</header>
+<main><video id="video" controls hidden></video><div id="scenes"></div></main>
+<script>
+const TOKEN = "__TOKEN__", LAYOUTS = ["title","bullets","stat","quote","steps"];
+const $ = id => document.getElementById(id);
+let board;
+
+const say = text => $("status").textContent = text;
+async function post(path, body) {
+  const r = await fetch(path, {method:"POST", headers:{"X-Token":TOKEN}, body:JSON.stringify(body)});
+  if (!r.ok) throw new Error((await r.json()).error);
+  return r;
+}
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+function draw() {
+  $("title").value = board.title; $("theme").value = board.theme; $("aspect").value = board.aspect;
+  $("scenes").replaceChildren(...board.scenes.map((s, i) => {
+    const img = el("img", {alt:"Preview of scene " + (i + 1)});
+    const preview = async () => {
+      try {
+        const blob = await (await post("/api/preview", {board, index:i})).blob();
+        if (img.src) URL.revokeObjectURL(img.src);
+        img.src = URL.createObjectURL(blob); say("");
+      } catch (e) { say(e.message); }
+    };
+    const layout = el("select", {}, ...LAYOUTS.map(l => el("option", {textContent:l})));
+    layout.value = s.layout;
+    layout.onchange = () => { s.layout = layout.value; preview(); };
+    const heading = el("input", {value:s.heading, placeholder:"Heading"});
+    heading.onchange = () => { s.heading = heading.value; preview(); };
+    const points = el("textarea", {rows:4, value:s.points.join("\n"), placeholder:"On-screen points, one per line"});
+    points.onchange = () => { s.points = points.value.split("\n").filter(x => x.trim()); preview(); };
+    const narration = el("textarea", {rows:4, value:s.narration, placeholder:"Narration"});
+    narration.onchange = () => s.narration = narration.value;
+    const move = d => () => {
+      const j = i + d;
+      if (j < 0 || j >= board.scenes.length) return;
+      [board.scenes[i], board.scenes[j]] = [board.scenes[j], board.scenes[i]]; draw();
+    };
+    const button = (text, fn) => el("button", {className:"alt", textContent:text, onclick:fn});
+    preview();
+    return el("section", {className:"scene"},
+      el("div", {}, layout, heading, points, narration,
+        button("Up", move(-1)), " ", button("Down", move(1)), " ",
+        button("Delete", () => { if (board.scenes.length > 1) { board.scenes.splice(i, 1); draw(); } })),
+      el("div", {}, img));
+  }));
+}
+function showVideo() {
+  const v = $("video"); v.src = "/video.mp4?t=" + Date.now(); v.onloadedmetadata = () => v.hidden = false;
+}
+$("title").onchange = () => board.title = $("title").value;
+$("theme").onchange = () => { board.theme = $("theme").value; draw(); };
+$("aspect").onchange = () => { board.aspect = $("aspect").value; draw(); };
+$("add").onclick = () => { board.scenes.push({layout:"bullets", heading:"New scene", points:[], narration:"Describe this scene."}); draw(); };
+$("save").onclick = async () => { try { await post("/api/save", board); say("Saved"); } catch (e) { say(e.message); } };
+$("render").onclick = async () => {
+  $("render").disabled = true; say("Rendering…");
+  try { await post("/api/render", board); say("Rendered"); showVideo(); }
+  catch (e) { say(e.message); }
+  $("render").disabled = false;
+};
+fetch("/api/board").then(async r => {
+  const data = await r.json();
+  if (!r.ok) return say(data.error);
+  board = data; draw(); showVideo();
+});
+</script>

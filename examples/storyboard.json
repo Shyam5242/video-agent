@@ -1,0 +1,21 @@
+{
+  "title": "Why sleep matters",
+  "theme": "forest",
+  "aspect": "16:9",
+  "scenes": [
+    {"layout": "title", "heading": "Why sleep matters", "points": ["A one minute explainer"],
+     "narration": "Why does sleep matter so much? Here is a quick look."},
+    {"layout": "stat", "heading": "How much do adults need?",
+     "points": ["7+ hours", "recommended per night for most adults"],
+     "narration": "Most adults need at least seven hours of sleep each night."},
+    {"layout": "bullets", "heading": "What sleep helps with",
+     "points": ["Memory and learning", "Mood and focus", "Physical recovery"],
+     "narration": "While you sleep, your brain sorts memories and your body recovers. You also wake with better focus and a steadier mood."},
+    {"layout": "steps", "heading": "A better bedtime",
+     "points": ["Keep a regular schedule", "Dim screens before bed", "Keep the room cool and dark"],
+     "narration": "To sleep better, keep a regular schedule, put screens away early, and make your room cool and dark."},
+    {"layout": "quote", "heading": "Remember",
+     "points": ["Treat sleep as part of your day's work, not what is left over."],
+     "narration": "Treat sleep as part of your day's work, not as whatever time is left over."}
+  ]
+}
